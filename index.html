@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WebCraft</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
+    font-family: 'Courier New', Courier, monospace; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  #ui { position: absolute; inset: 0; pointer-events: none; }
+  #ui > * { pointer-events: none; }
+  canvas.icon { image-rendering: pixelated; }
+
+  .mc-text { color: #fff; text-shadow: 2px 2px 0 #3f3f3f; font-weight: bold; }
+
+  /* HUD */
+  .hud { position: absolute; inset: 0; }
+  .crosshair { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%);
+    color: #fff; font-size: 26px; font-weight: bold; mix-blend-mode: difference; }
+  .hotbar { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
+    display: flex; gap: 0; background: rgba(0,0,0,0.45); border: 2px solid #000; outline: 2px solid rgba(255,255,255,0.25); }
+  .hb-slot { width: 48px; height: 48px; border: 2px solid #555; background: rgba(20,20,20,0.4);
+    display: flex; align-items: center; justify-content: center; }
+  .hb-slot.sel { border: 3px solid #fff; box-shadow: 0 0 0 1px #000 inset; }
+  .hb-slot canvas { width: 40px; height: 40px; image-rendering: pixelated; }
+  .hearts, .hunger, .bubbles { position: absolute; bottom: 60px; display: flex; gap: 1px; }
+  .hearts { left: calc(50% - 220px); }
+  .hunger { left: calc(50% + 40px); flex-direction: row; }
+  .bubbles { left: calc(50% + 40px); bottom: 80px; }
+  .hearts .icon, .hunger .icon, .bubbles .icon { width: 18px; height: 18px; }
+  .hearts canvas, .hunger canvas, .bubbles canvas { width: 16px; height: 16px; image-rendering: pixelated; }
+  .item-name { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%);
+    color: #fff; text-shadow: 2px 2px 0 #3f3f3f; font-size: 16px; font-weight: bold;
+    opacity: 0; transition: opacity 0.5s; }
+  .vignette { position: absolute; inset: 0; pointer-events: none; }
+  .debug { position: absolute; top: 4px; left: 4px; color: #fff; background: rgba(0,0,0,0.35);
+    font-size: 13px; line-height: 1.35; padding: 4px 6px; max-width: 480px; }
+
+  /* container screens */
+  .screen-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.55);
+    display: flex; align-items: center; justify-content: center; pointer-events: auto !important; }
+  .panel { background: #c6c6c6; border: 3px solid; border-color: #fff #555 #555 #fff;
+    padding: 14px; box-shadow: 0 8px 30px rgba(0,0,0,0.6); }
+  .panel-title { color: #3f3f3f; font-weight: bold; margin-bottom: 8px; font-size: 15px; }
+  .grid { display: grid; gap: 2px; }
+  .g9 { grid-template-columns: repeat(9, 44px); }
+  .g3 { grid-template-columns: repeat(3, 44px); }
+  .g2 { grid-template-columns: repeat(2, 44px); }
+  .g1 { grid-template-columns: 44px; }
+  .creative-grid { max-height: 260px; overflow-y: auto; margin-bottom: 10px; }
+  .slot { width: 44px; height: 44px; background: #8b8b8b; border: 2px solid;
+    border-color: #373737 #fff #fff #373737; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; }
+  .slot:hover { background: #a0a0a0; }
+  .slot canvas { width: 40px; height: 40px; image-rendering: pixelated; pointer-events: none; }
+  .row { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; justify-content: center; }
+  .arrow { font-size: 30px; color: #3f3f3f; font-weight: bold; }
+  .hbrow { margin-top: 10px; }
+  .fcol { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .burn { width: 16px; height: 16px; background: #555; position: relative; overflow: hidden; }
+  .burn-fill { position: absolute; bottom: 0; left: 0; right: 0; background: #ff9018; height: 0%; }
+  .cook { width: 60px; height: 12px; background: #555; position: relative; overflow: hidden; }
+  .cook-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #fff; width: 0%; }
+  .cursor-item { position: absolute; width: 40px; height: 40px; pointer-events: none; z-index: 50; }
+  .cursor-item canvas { width: 40px; height: 40px; image-rendering: pixelated; }
+
+  /* menus */
+  .menu-overlay, .death-overlay { position: absolute; inset: 0; display: flex; align-items: center;
+    justify-content: center; pointer-events: auto !important; background: rgba(0,0,0,0.5); }
+  .death-overlay { background: rgba(120,0,0,0.45); }
+  .menu { display: flex; flex-direction: column; gap: 8px; min-width: 320px; align-items: stretch; }
+  .menu-title { color: #fff; text-shadow: 2px 2px 0 #3f3f3f; font-size: 28px; font-weight: bold;
+    text-align: center; margin-bottom: 12px; }
+  .btn { background: #6f6f6f; border: 2px solid; border-color: #aaa #2e2e2e #2e2e2e #aaa;
+    color: #fff; text-shadow: 2px 2px 0 #3f3f3f; font-family: inherit; font-weight: bold;
+    font-size: 16px; padding: 10px; cursor: pointer; }
+  .btn:hover { background: #7e8cb8; border-color: #cdd6f5 #343a52 #343a52 #cdd6f5; }
+  .btn.small { font-size: 13px; padding: 5px 10px; }
+  .btn.danger:hover { background: #b85e5e; }
+  .btn.primary { background: #4e7a3a; }
+  .btn.primary:hover { background: #5e9447; }
+  .options { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .opt-row { display: flex; flex-direction: column; color: #ddd; font-size: 13px; gap: 2px; }
+  .opt-row input[type=range] { width: 100%; }
+
+  /* title */
+  .title-screen { position: absolute; inset: 0; pointer-events: auto !important;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    background: #1f1f1f url('') ; }
+  .title-screen::before { content: ''; position: absolute; inset: 0;
+    background-image: repeating-conic-gradient(#3a2a1d 0% 25%, #46331f 0% 50%);
+    background-size: 64px 64px; filter: brightness(0.55); image-rendering: pixelated; }
+  .logo { position: relative; font-size: 64px; font-weight: bold; color: #e8e8e8; letter-spacing: 6px;
+    text-shadow: 4px 4px 0 #3f3f3f, -2px -2px 0 #222; }
+  .splash { position: absolute; right: -60px; bottom: -6px; color: #ffff00; font-size: 16px;
+    transform: rotate(-15deg); animation: splash 0.7s infinite alternate; text-shadow: 2px 2px 0 #3f3f3f; }
+  @keyframes splash { from { scale: 0.95; } to { scale: 1.05; } }
+  .title-panel { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 380px; }
+  .subtitle { color: #ccc; font-size: 14px; font-weight: bold; margin-top: 6px; text-shadow: 1px 1px 0 #000; }
+  .text-input { background: #000; border: 2px solid #888; color: #fff; padding: 8px;
+    font-family: inherit; font-size: 15px; user-select: text; }
+  .world-list { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; }
+  .world-row { display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,0.4);
+    padding: 6px 10px; color: #fff; font-size: 14px; }
+  .world-row span { flex: 1; }
+  .footer { position: absolute; bottom: 10px; left: 0; right: 0; text-align: center; color: #aaa; font-size: 13px; }
+
+  /* loading */
+  .loading-screen { position: absolute; inset: 0; background: #16120d; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 20px; pointer-events: auto !important; z-index: 60; }
+  .loading-msg { color: #fff; font-size: 20px; font-weight: bold; text-shadow: 2px 2px 0 #3f3f3f; }
+  .loading-bar { width: 360px; height: 12px; border: 2px solid #888; background: #222; }
+  .loading-fill { height: 100%; width: 0%; background: #5e9447; transition: width 0.15s; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="ui"></div>
+<script src="lib/three.min.js"></script>
+<script src="js/util.js"></script>
+<script src="js/noise.js"></script>
+<script src="js/blocks.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/worldgen.js"></script>
+<script src="js/lighting.js"></script>
+<script src="js/world.js"></script>
+<script src="js/mesher.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/player.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
